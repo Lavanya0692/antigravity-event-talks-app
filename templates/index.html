@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <meta name="description" content="A beautiful explorer for Google Cloud BigQuery Release Notes, with search, categorization, and easy Twitter sharing.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- App Container -->
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-logo">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#logoGradient)" />
+                    <path d="M2 17L12 22L22 17M2 12L12 17L22 12" stroke="url(#logoGradient)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <defs>
+                        <linearGradient id="logoGradient" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#8b5cf6" />
+                            <stop offset="1" stop-color="#3b82f6" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <div class="logo-text">
+                    <h1 id="main-title">BigQuery</h1>
+                    <span class="sub-logo">Release Notes</span>
+                </div>
+            </div>
+            
+            <div class="header-controls">
+                <button id="refresh-btn" class="btn btn-primary" aria-label="Refresh Release Notes">
+                    <svg class="icon btn-spinner" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l.73-2.79" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-main">
+            <!-- Filter & Search Toolbar -->
+            <section class="toolbar-section">
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="search-input" placeholder="Search release notes (e.g. VECTOR_SEARCH, Gemini)..." aria-label="Search release notes">
+                </div>
+
+                <div class="filters-container">
+                    <div class="filter-group">
+                        <span class="filter-label">Filter Type:</span>
+                        <div class="filter-chips" id="type-filter-chips">
+                            <button class="chip active" data-type="all" id="chip-all">All</button>
+                            <button class="chip" data-type="Feature" id="chip-feature">Feature</button>
+                            <button class="chip" data-type="Change" id="chip-change">Change</button>
+                            <button class="chip" data-type="Issue" id="chip-issue">Issue</button>
+                            <button class="chip" data-type="Announcement" id="chip-announcement">Announcement</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Loading & Error States -->
+            <div id="loader" class="state-container hidden">
+                <div class="pulse-spinner"></div>
+                <p>Fetching the latest BigQuery release notes...</p>
+            </div>
+
+            <div id="error-state" class="state-container hidden">
+                <div class="error-icon">⚠️</div>
+                <h2>Oops! Something went wrong.</h2>
+                <p id="error-message">Failed to retrieve release notes feed.</p>
+                <button id="retry-btn" class="btn btn-secondary">Try Again</button>
+            </div>
+
+            <div id="empty-state" class="state-container hidden">
+                <div class="empty-icon">🔍</div>
+                <h2>No updates found</h2>
+                <p>Try adjusting your search query or filters.</p>
+            </div>
+
+            <!-- Content Area -->
+            <section class="feed-layout">
+                <!-- Feed Column -->
+                <div class="feed-column">
+                    <div class="feed-stats" id="feed-stats">
+                        Showing 0 updates
+                    </div>
+                    <div class="notes-feed" id="notes-feed">
+                        <!-- Dynamically filled with JS -->
+                    </div>
+                </div>
+
+                <!-- Tweet Composer Column (Sticky Panel) -->
+                <aside class="composer-sidebar">
+                    <div class="composer-card">
+                        <div class="composer-header">
+                            <h3>Tweet Composer</h3>
+                            <span class="composer-badge">Twitter Web Intent</span>
+                        </div>
+                        <div class="composer-body">
+                            <p class="composer-instruction">Select any update from the feed to compose your tweet.</p>
+                            <div class="composer-textarea-wrapper">
+                                <textarea id="tweet-textarea" placeholder="Selected update content will appear here. You can edit before posting..." maxlength="280"></textarea>
+                                <div class="char-counter"><span id="char-count">0</span>/280</div>
+                            </div>
+                        </div>
+                        <div class="composer-actions">
+                            <button id="tweet-btn" class="btn btn-tweet" disabled>
+                                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                                </svg>
+                                <span>Tweet on 𝕏</span>
+                            </button>
+                        </div>
+                    </div>
+                </aside>
+            </section>
+        </main>
+        
+        <footer class="app-footer">
+            <p>BigQuery Release Notes Explorer &bull; Powered by Flask & Vanilla Web Tech</p>
+        </footer>
+    </div>
+
+    <!-- JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
